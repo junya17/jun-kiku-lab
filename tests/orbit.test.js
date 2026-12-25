@@ -1,0 +1,11 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {cameraBasis,projectPoint,triangulate,roofScene,stairScene,joinScene,sceneBounds} from '../dist/orbit3d.js';
+import {stair} from '../dist/geometry.js';
+const near=(a,b,eps=1e-7)=>assert.ok(Math.abs(a-b)<eps,`${a} != ${b}`);
+const dot=(a,b)=>a.reduce((s,v,i)=>s+v*b[i],0);
+const area=poly=>Math.abs(poly.reduce((s,p,i)=>s+p[0]*poly[(i+1)%poly.length][1]-p[1]*poly[(i+1)%poly.length][0],0))/2;
+test('camera basis is orthonormal at all view angles',()=>{for(const az of [0,37,90,180,270,360])for(const el of [-90,-45,0,32,90]){const {right,up,depth}=cameraBasis(az,el);for(const a of [right,up,depth])near(dot(a,a),1);near(dot(right,up),0);near(dot(right,depth),0);near(dot(up,depth),0)}});
+test('top/front projections and full orbit preserve geometry',()=>{const p=[100,200,300],center=[0,0,0];let a=projectPoint(p,center,cameraBasis(0,90),1,600,400);near(a[0],400);near(a[1],0);near(a[2],300);let b=projectPoint(p,center,cameraBasis(0,0),1,600,400);near(b[0],400);near(b[1],-100);near(b[2],-200);for(const el of [-90,0,32,90]){a=projectPoint(p,center,cameraBasis(37,el),1,600,400);b=projectPoint(p,center,cameraBasis(397,el),1,600,400);a.forEach((v,i)=>near(v,b[i]))}});
+test('concave board triangulation area equals board plan area across scenarios',()=>{for(const w of [600,800,1200])for(const n of [0,30,50])for(const post of [0,105,180])for(const count of [3,4,6])for(const mirror of [false,true]){const b=stair(w,n,count,post).boards;for(const board of b){const poly=board.poly.map(p=>[(mirror?-1:1)*p[0],p[1]]),ts=triangulate(poly);near(ts.reduce((s,t)=>s+area(t.map(i=>poly[i])),0),area(poly),1e-6)}const s=stairScene(b,mirror,0,post);assert.ok(s.faces.length>0);assert.ok(Number.isFinite(sceneBounds(s).radius))}});
+test('roof and joining solids use supplied geometry',()=>{const roof=roofScene(1800,1200,900);assert.equal(roof.faces.length,2);assert.ok(roof.lines.some(l=>l.a[0]===0&&l.b[0]===1800&&l.b[2]===900));const join=joinScene(105,30,45);assert.equal(join.faces.length,12);const points=join.faces.flatMap(f=>f.points);near(Math.max(...points.map(p=>p[0])),150);near(Math.max(...points.map(p=>p[2])),105);assert.ok(sceneBounds(join).radius>0)});

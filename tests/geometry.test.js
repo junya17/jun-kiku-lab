@@ -1,0 +1,11 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {tri,rafter,hip,rotate,stair,cross,dir,dist} from '../dist/geometry.js';
+const near=(a,b,eps=1e-7)=>assert.ok(Math.abs(a-b)<eps,`${a} != ${b}`);
+test('30° tan and pythagoras',()=>{const t=tri(800,30);near(t.height,800/Math.sqrt(3));near(t.hyp,Math.hypot(800,t.height));near(t.sin/t.cos,t.tan)});
+test('rafter with horizontal overhang',()=>{const t=rafter(1800,5,450);near(t.rise,900);near(t.totalRise,1125);near(t.length,Math.hypot(2250,1125));near(t.angle,26.56505117707799)});
+test('equal and skew hip',()=>{const h=hip(1800,1800,900);near(h.planAngle,45);near(h.length,2700);const t=hip(1800,1200,900);near(t.planAngle,33.690067525979785);near(t.length,Math.hypot(1800,1200,900))});
+test('rotation preserves radius and handles negative and obtuse angles',()=>{let p=rotate(100,0,90);near(p[0],0);near(p[1],100);for(const angle of [-180,-110,0,30,110,180]){p=rotate(800,400,angle);near(Math.hypot(...p),Math.hypot(800,400));const q=rotate(...p,-angle);near(q[0],800);near(q[1],400)}});
+test('zero nosing partitions a square, including central post',()=>{for(let w of [600,800,1200])for(let post of [0,105,180])for(let count of [3,4,6]){const t=stair(w,0,count,post);near(t.boards.reduce((s,b)=>s+b.area,0),w*w-post*post,1e-6)}});
+test('exact 30mm perpendicular nosing and wall intersections',()=>{const [a,b,c]=stair(800,30,3,105).boards;const wall=(board,label)=>board.edges.find(e=>e.label===label).length;near(wall(a,'右外周壁'),800/Math.sqrt(3)+30);near(wall(b,'右外周壁'),800-800/Math.sqrt(3)+30/Math.cos(Math.PI/6));near(wall(b,'上外周壁'),800-800/Math.sqrt(3));near(wall(c,'上外周壁'),800/Math.sqrt(3)+30/Math.cos(Math.PI/6))});
+test('all staircase geometry stays in declared halfplanes and outside post',()=>{for(let w of [600,800,1200])for(let n of [0,30,50])for(let post of [0,105,180])for(let count of [3,4,6]){const t=stair(w,n,count,post);for(let b of t.boards){assert.ok(b.area>0);assert.ok(b.poly.length>=3);for(const p of b.poly){assert.ok(cross(b.front,p)>=-n-1e-6);assert.ok(cross(b.back,p)<=1e-6);assert.ok(p[0]>=-1e-6&&p[0]<=w+1e-6&&p[1]<=w+1e-6&&p[1]>=-n-1e-6);if(post)assert.ok(p[0]>=post-1e-6||p[1]>=post-1e-6)}const edge=b.edges.find(e=>e.label==='段鼻');assert.ok(edge);near(cross(b.front,edge.p),-n);near(cross(b.front,edge.q),-n)}}});
